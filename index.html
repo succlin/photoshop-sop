@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SODA 工作流录制器 Studio Pro</title>
+    <style>
+        :root {
+            --bg-canvas: #0d0e12;
+            --bg-sidebar: #13151b;
+            --bg-card: #181a22;
+            --bg-card-hover: #1d202b;
+            --bg-input: #111319;
+            --border-subtle: rgba(255, 255, 255, 0.08);
+            --border-active: rgba(0, 210, 211, 0.35);
+            --text-main: #f0f3f6;
+            --text-muted: #8b949e;
+            --text-dim: #545d68;
+            --cyan-accent: #00d2d3;
+            --cyan-glow: rgba(0, 210, 211, 0.18);
+            --amber-accent: #f59e0b;
+            --amber-glow: rgba(245, 158, 11, 0.15);
+            --purple-accent: #a855f7;
+            --purple-glow: rgba(168, 85, 247, 0.15);
+            --danger: #ef4444;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", "Microsoft YaHei", sans-serif;
+            background-color: var(--bg-canvas);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* 顶部导航栏 (TopNav) */
+        .top-nav {
+            height: 58px;
+            background: var(--bg-sidebar);
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 24px;
+            flex-shrink: 0;
+            z-index: 20;
+        }
+        .brand-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .brand-logo {
+            width: 28px;
+            height: 28px;
+            background: linear-gradient(135deg, var(--cyan-accent), #3b82f6);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 14px;
+            color: #000;
+            box-shadow: 0 0 12px var(--cyan-glow);
+        }
+        .brand-text h1 {
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            color: var(--text-main);
+        }
+        .brand-text span {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+        .project-input-wrap {
+            display: flex;
+            align-items: center;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            padding: 4px 10px;
+            gap: 8px;
+            transition: all 0.2s;
+        }
+        .project-input-wrap:focus-within {
+            border-color: var(--cyan-accent);
+            box-shadow: 0 0 0 2px var(--cyan-glow);
+        }
+        .project-input-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+        .project-input {
+            background: none;
+            border: none;
+            outline: none;
+            color: var(--text-main);
+            font-size: 13px;
+            font-weight: 600;
+            width: 180px;
+        }
+
+        /* 主工作台双栏容器 */
+        .workbench-layout {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 左侧：大纲导航与仪表板 (Sidebar) */
+        .sidebar {
+            width: 320px;
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border-subtle);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            padding: 20px;
+            gap: 20px;
+            overflow-y: auto;
+        }
+        .sidebar-panel-title {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--text-dim);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        /* 统计卡片组件 */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            padding: 10px 8px;
+            text-align: center;
+        }
+        .stat-num {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-main);
+            line-height: 1.2;
+        }
+        .stat-label {
+            font-size: 10px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        /* 实时拓扑导航树 */
+        .topology-tree {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .tree-node {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.15s;
+            text-decoration: none;
+            border-left: 2px solid transparent;
+        }
+        .tree-node:hover {
+            background: var(--bg-card);
+            color: var(--text-main);
+        }
+        .tree-node.level-0 { font-weight: 600; color: var(--text-main); border-left-color: var(--cyan-accent); }
+        .tree-node.level-1 { margin-left: 14px; border-left-color: var(--amber-accent); font-size: 11.5px; }
+        .tree-node.level-2 { margin-left: 28px; border-left-color: var(--purple-accent); font-size: 11px; color: #a0aec0; }
+        
+        .tree-node-badge {
+            font-size: 10px;
+            padding: 1px 4px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.05);
+            font-family: monospace;
+            color: var(--text-dim);
+        }
+        .tree-node-text {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex: 1;
+        }
+
+        /* 右侧：卡片流水线 (Stream View) */
+        .content-stream {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px 36px 100px 36px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* 沉浸式粘贴区 Dropzone */
+        .dropzone-hero {
+            background: linear-gradient(180deg, rgba(24, 26, 34, 0.8) 0%, rgba(20, 22, 28, 0.5) 100%);
+            border: 1px dashed rgba(0, 210, 211, 0.3);
+            border-radius: 8px;
+            padding: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.25s;
+            cursor: pointer;
+        }
+        .dropzone-hero:hover {
+            border-color: var(--cyan-accent);
+            background: rgba(24, 26, 34, 0.95);
+            box-shadow: 0 0 24px var(--cyan-glow);
+        }
+        .dropzone-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .dropzone-icon {
+            width: 42px;
+            height: 42px;
+            background: rgba(0, 210, 211, 0.08);
+            border: 1px solid rgba(0, 210, 211, 0.2);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+        .dropzone-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+        .dropzone-desc {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        /* 拟物键帽样式 Kbd UI */
+        kbd {
+            background: #232733;
+            border: 1px solid #373d4d;
+            border-bottom: 2px solid #1a1d26;
+            color: #d1d5db;
+            font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+            font-weight: 600;
+        }
+
+        /* 卡片树形导轨容器 */
+        .cards-list {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            position: relative;
+        }
+
+        /* 单个步骤卡片 */
+        .step-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 16px;
+            display: flex;
+            gap: 16px;
+            position: relative;
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .step-card:hover {
+            border-color: rgba(255, 255, 255, 0.16);
+            background: var(--bg-card-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        /* 树形缩进与分支线 (Tree Rails) */
+        .step-card.level-0 { margin-left: 0; border-left: 3px solid var(--cyan-accent); }
+        .step-card.level-1 { 
+            margin-left: 44px; 
+            border-left: 3px solid var(--amber-accent);
+            background: rgba(24, 26, 34, 0.85);
+        }
+        .step-card.level-1::before {
+            content: "";
+            position: absolute;
+            left: -24px;
+            top: 24px;
+            width: 20px;
+            height: 2px;
+            background: rgba(245, 158, 11, 0.3);
+        }
+        .step-card.level-2 { 
+            margin-left: 88px; 
+            border-left: 3px solid var(--purple-accent);
+            background: rgba(20, 22, 28, 0.9);
+        }
+        .step-card.level-2::before {
+            content: "";
+            position: absolute;
+            left: -24px;
+            top: 24px;
+            width: 20px;
+            height: 2px;
+            background: rgba(168, 85, 247, 0.3);
+        }
+
+        .step-left {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            min-width: 48px;
+        }
+        .step-tag-num {
+            font-size: 14px;
+            font-family: monospace;
+            font-weight: 700;
+            color: var(--cyan-accent);
+        }
+        .level-1 .step-tag-num { color: var(--amber-accent); }
+        .level-2 .step-tag-num { color: var(--purple-accent); }
+
+        .layer-depth-pill {
+            font-size: 10px;
+            padding: 2px 5px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        .img-thumb-container {
+            width: 120px;
+            height: 120px;
+            background: #08090b;
+            border-radius: 6px;
+            border: 1px solid var(--border-subtle);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            cursor: zoom-in;
+            position: relative;
+        }
+        .img-thumb {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            transition: transform 0.2s;
+        }
+        .img-thumb-container:hover .img-thumb {
+            transform: scale(1.05);
+        }
+
+        .step-body {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .desc-textarea {
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-main);
+            padding: 10px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            outline: none;
+            width: 100%;
+            line-height: 1.5;
+            resize: vertical;
+            transition: all 0.2s;
+        }
+        .desc-textarea:focus {
+            border-color: var(--cyan-accent);
+            box-shadow: 0 0 0 2px var(--cyan-glow);
+        }
+
+        /* 状态胶囊开关 (Pill Badges) */
+        .badges-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .pills-group {
+            display: flex;
+            gap: 8px;
+        }
+        .pill-btn {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-muted);
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.15s;
+            user-select: none;
+        }
+        .pill-btn:hover {
+            color: var(--text-main);
+            border-color: rgba(255, 255, 255, 0.18);
+        }
+        .pill-btn.active.so {
+            background: rgba(0, 210, 211, 0.12);
+            border-color: var(--cyan-accent);
+            color: var(--cyan-accent);
+        }
+        .pill-btn.active.mask {
+            background: rgba(245, 158, 11, 0.12);
+            border-color: var(--amber-accent);
+            color: var(--amber-accent);
+        }
+        .pill-btn.active.zero {
+            background: rgba(168, 85, 247, 0.12);
+            border-color: var(--purple-accent);
+            color: var(--purple-accent);
+        }
+
+        .nesting-controls {
+            display: flex;
+            gap: 4px;
+        }
+        .btn-ghost-mini {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-muted);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .btn-ghost-mini:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-main);
+        }
+
+        .card-delete-btn {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            cursor: pointer;
+            font-size: 16px;
+            padding: 4px;
+            line-height: 1;
+            transition: color 0.15s;
+        }
+        .card-delete-btn:hover { color: var(--danger); }
+
+        /* 底部悬浮控制台 (毛玻璃效果) */
+        .floating-footer {
+            position: fixed;
+            bottom: 0;
+            left: 320px;
+            right: 0;
+            height: 64px;
+            background: rgba(13, 14, 18, 0.82);
+            backdrop-filter: blur(16px);
+            border-top: 1px solid var(--border-subtle);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 36px;
+            z-index: 10;
+        }
+        .footer-left-info {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12.5px;
+            user-select: none;
+            pointer-events: none;
+        }
+        .copyright-slogan {
+            background: linear-gradient(90deg, #ff6b6b 0%, #ff8e53 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        .copyright-divider {
+            color: var(--text-dim);
+            font-size: 12px;
+        }
+        .copyright-text {
+            color: var(--text-muted);
+            font-family: ui-monospace, SFMono-Regular, Consolas, sans-serif;
+            font-size: 12px;
+            letter-spacing: 0.3px;
+        }
+        .copyright-brand {
+            color: var(--cyan-accent);
+            font-weight: 600;
+        }
+        .footer-actions {
+            display: flex;
+            gap: 12px;
+        }
+        .btn-modern {
+            padding: 8px 18px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            border: 1px solid transparent;
+        }
+        .btn-modern.primary {
+            background: var(--cyan-accent);
+            color: #000;
+            box-shadow: 0 0 16px var(--cyan-glow);
+        }
+        .btn-modern.primary:hover {
+            opacity: 0.92;
+            transform: translateY(-1px);
+        }
+        .btn-modern.secondary {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: var(--border-subtle);
+            color: var(--text-muted);
+        }
+        .btn-modern.secondary:hover {
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.09);
+        }
+
+        /* 现代代码预览弹窗 (Raycast-style Modal) */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .modal-box {
+            width: 720px;
+            max-height: 82vh;
+            background: #151720;
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transform: scale(0.96);
+            transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .modal-overlay.active .modal-box { transform: scale(1); }
+        .modal-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-title { font-size: 15px; font-weight: 700; color: var(--text-main); }
+        .modal-body {
+            padding: 16px 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+        .code-preview {
+            background: #0d0e12;
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            padding: 14px;
+            font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+            font-size: 12px;
+            line-height: 1.6;
+            color: #d1d5db;
+            white-space: pre-wrap;
+            user-select: all;
+        }
+        .modal-footer {
+            padding: 12px 20px;
+            border-top: 1px solid var(--border-subtle);
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            background: #111319;
+        }
+
+        /* 悬浮微吐司 (Toast Notification) */
+        .toast-notify {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            background: #1e222d;
+            border: 1px solid var(--cyan-accent);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 16px var(--cyan-glow);
+            border-radius: 6px;
+            padding: 10px 16px;
+            font-size: 13px;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transform: translateY(-20px);
+            opacity: 0;
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+            pointer-events: none;
+            z-index: 200;
+        }
+        .toast-notify.active {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        /* 空状态占位提示 */
+        .empty-placeholder {
+            padding: 60px 0;
+            text-align: center;
+            color: var(--text-dim);
+            font-size: 13px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* ================= 移动端深度自适应 (Mobile Responsive) ================= */
+        @media (max-width: 768px) {
+            body {
+                height: 100dvh;
+            }
+
+            /* 1. 顶部栏适配 */
+            .top-nav {
+                height: auto;
+                padding: 10px 14px;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 8px;
+            }
+            .brand-group {
+                justify-content: flex-start;
+            }
+            .project-input-wrap {
+                width: 100%;
+                justify-content: space-between;
+            }
+            .project-input {
+                flex: 1;
+                width: auto;
+            }
+
+            /* 2. 双栏转单栏 */
+            .workbench-layout {
+                flex-direction: column;
+                overflow-y: auto;
+            }
+
+            /* 3. 左侧大纲在手机端转为紧凑数据条 */
+            .sidebar {
+                width: 100%;
+                border-right: none;
+                border-bottom: 1px solid var(--border-subtle);
+                padding: 10px 14px;
+                gap: 0;
+                overflow-y: visible;
+                flex-shrink: 0;
+            }
+            .sidebar > div:last-child {
+                display: none; /* 手机端隐藏占用大篇幅的树状图，全部空间留给卡片 */
+            }
+            .sidebar-panel-title {
+                margin-bottom: 6px;
+                font-size: 10.5px;
+            }
+            .stats-grid {
+                gap: 6px;
+            }
+            .stat-card {
+                padding: 6px 4px;
+            }
+            .stat-num {
+                font-size: 15px;
+            }
+
+            /* 4. 主卡片流区域 */
+            .content-stream {
+                padding: 14px 14px 130px 14px; /* 留足底部避让距离 */
+                gap: 12px;
+                overflow-y: visible;
+            }
+            .dropzone-hero {
+                padding: 14px;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+            .dropzone-hero > div:last-child {
+                width: 100%;
+                display: flex;
+                justify-content: flex-end;
+            }
+
+            /* 5. 卡片组件与缩进重排 */
+            .step-card {
+                flex-direction: column;
+                padding: 12px;
+                gap: 10px;
+            }
+            /* 手机端缩小嵌套缩进，防止卡片被挤扁 */
+            .step-card.level-1 {
+                margin-left: 12px;
+                border-left-width: 3px;
+            }
+            .step-card.level-1::before {
+                width: 8px;
+                left: -10px;
+                top: 16px;
+            }
+            .step-card.level-2 {
+                margin-left: 24px;
+                border-left-width: 3px;
+            }
+            .step-card.level-2::before {
+                width: 8px;
+                left: -10px;
+                top: 16px;
+            }
+
+            .step-left {
+                flex-direction: row;
+                align-items: center;
+                justify-content: flex-start;
+                min-width: auto;
+                gap: 10px;
+            }
+            .img-thumb-container {
+                width: 100%;
+                height: 150px;
+            }
+            .step-body {
+                gap: 8px;
+            }
+            .badges-toolbar {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 8px;
+            }
+            .pills-group {
+                flex-wrap: wrap;
+                gap: 6px;
+            }
+            .pill-btn {
+                padding: 4px 8px;
+                font-size: 10.5px;
+            }
+            .nesting-controls {
+                justify-content: flex-end;
+            }
+            .card-delete-btn {
+                top: 8px;
+                right: 8px;
+                font-size: 18px;
+            }
+
+            /* 6. 底部控制栏铺满手机底端 */
+            .floating-footer {
+                left: 0;
+                padding: 8px 14px;
+                height: auto;
+                min-height: 62px;
+                flex-direction: column-reverse;
+                gap: 6px;
+            }
+            .footer-left-info {
+                position: static;
+                transform: none;
+                font-size: 11px;
+                justify-content: center;
+            }
+            .copyright-slogan {
+                font-size: 11px;
+            }
+            .copyright-text {
+                font-size: 10.5px;
+            }
+            .footer-actions {
+                width: 100%;
+                display: flex;
+                gap: 8px;
+            }
+            .footer-actions .btn-modern {
+                flex: 1;
+                justify-content: center;
+                font-size: 12.5px;
+                padding: 9px 0;
+            }
+
+            /* 7. 弹窗与吐司贴合屏幕 */
+            .modal-box {
+                width: 94vw;
+                max-height: 84dvh;
+            }
+            .modal-body {
+                padding: 12px;
+            }
+            .modal-footer {
+                flex-direction: column;
+                gap: 8px;
+            }
+            .modal-footer .btn-modern {
+                width: 100%;
+                justify-content: center;
+            }
+            .toast-notify {
+                top: 12px;
+                right: 12px;
+                left: 12px;
+                justify-content: center;
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 顶部状态栏 -->
+    <header class="top-nav">
+        <div class="brand-group">
+            <div class="brand-logo">S</div>
+            <div class="brand-text">
+                <h1>图层结构树</h1>
+                <span>记录图层步骤，自动规划规范图层</span>
+            </div>
+        </div>
+        <div class="project-input-wrap">
+            <span class="project-input-label">项目名称：</span>
+            <input type="text" id="projectTitle" class="project-input" value="我的合成项目">
+        </div>
+    </header>
+
+    <!-- 工作台双栏主体 -->
+    <div class="workbench-layout">
+        
+        <!-- 左侧大纲与看板 -->
+        <aside class="sidebar">
+            <div>
+                <div class="sidebar-panel-title">图层统计</div>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-num" id="statTotalSteps">0</div>
+                        <div class="stat-label">总图层</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-num" id="statSmartObjects">0</div>
+                        <div class="stat-label">智能对象</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-num" id="statMaxDepth">0</div>
+                        <div class="stat-label">最大层数</div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="flex: 1; display: flex; flex-direction: column;">
+                <div class="sidebar-panel-title">
+                    <span>图层树预览</span>
+                </div>
+                <div class="topology-tree" id="topologyTree">
+                    <div style="font-size: 12px; color: var(--text-dim); padding: 8px 0;">还没有图层</div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- 右侧卡片流水线 -->
+        <main class="content-stream">
+            <!-- 粘贴区 -->
+            <div class="dropzone-hero" id="pasteZone" tabindex="0">
+                <div class="dropzone-left">
+                    <div class="dropzone-icon">📷</div>
+                    <div>
+                        <div class="dropzone-title">在此处按 Ctrl + V 粘贴截图</div>
+                        <div class="dropzone-desc">在 PS 截图后，切过来直接按 Ctrl + V</div>
+                    </div>
+                </div>
+                <div>
+                    <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> ➔ <kbd>Ctrl</kbd> + <kbd>V</kbd>
+                </div>
+            </div>
+
+            <!-- 卡片容器 -->
+            <div class="cards-list" id="cardsContainer">
+                <div class="empty-placeholder" id="emptyState">
+                    <div>还没有添加任何图层</div>
+                    <div style="font-size: 11px;">在 PS 里截图后，直接按 Ctrl + V 粘贴到这里</div>
+                </div>
+            </div>
+        </main>
+
+    </div>
+
+    <!-- 悬浮控制台 -->
+    <footer class="floating-footer">
+        <div class="footer-left-info">
+            <span class="copyright-slogan">思之所向·行之必达</span>
+            <span class="copyright-divider">·</span>
+            <span class="copyright-text">© 2026 <span class="copyright-brand">SODA—达!</span></span>
+        </div>
+        <div class="footer-actions">
+            <button class="btn-modern secondary" id="btnClear">清空全部</button>
+            <button class="btn-modern primary" id="btnExport">📋 一键复制提示词</button>
+        </div>
+    </footer>
+
+    <!-- 代码预览弹窗 -->
+    <div class="modal-overlay" id="exportModal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div class="modal-title">复制下面的内容发给 AI</div>
+                <button class="card-delete-btn" style="position: static;" id="btnCloseModal">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="code-preview" id="codePreviewBox"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-modern secondary" id="btnCancelModal">关闭</button>
+                <button class="btn-modern primary" id="btnCopyPrompt">复制提示词</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 极简微吐司 -->
+    <div class="toast-notify" id="toast">✨ 已复制到剪贴板！</div>
+
+    <script>
+        var steps = [];
+        var cardsContainer = document.getElementById('cardsContainer');
+        var topologyTree = document.getElementById('topologyTree');
+        var emptyState = document.getElementById('emptyState');
+        var exportModal = document.getElementById('exportModal');
+        var codePreviewBox = document.getElementById('codePreviewBox');
+        var toast = document.getElementById('toast');
+
+        function showToast(msg) {
+            toast.textContent = msg;
+            toast.classList.add('active');
+            setTimeout(function() { toast.classList.remove('active'); }, 2200);
+        }
+
+        window.addEventListener('paste', function(e) {
+            var items = e.clipboardData.items;
+            for (var i = 0; i < items.length; i++) {
+                if (items[i].type.indexOf('image') !== -1) {
+                    var blob = items[i].getAsFile();
+                    var reader = new FileReader();
+                    reader.onload = function(event) {
+                        addStep(event.target.result);
+                    };
+                    reader.readAsDataURL(blob);
+                    showToast("📷 截图已添加！");
+                    break;
+                }
+            }
+        });
+
+        function addStep(imgSrc) {
+            var prevLevel = steps.length > 0 ? steps[steps.length - 1].level : 0;
+            var step = {
+                id: Date.now(),
+                level: prevLevel,
+                img: imgSrc,
+                desc: '',
+                isSmartObject: false,
+                hasMask: false,
+                isZeroOpacity: false,
+                displayNum: ''
+            };
+            steps.push(step);
+            renderAll();
+
+            setTimeout(function() {
+                var textareas = document.querySelectorAll('.desc-textarea');
+                if (textareas.length > 0) {
+                    textareas[textareas.length - 1].focus();
+                }
+            }, 60);
+        }
+
+        function calculateHierarchy() {
+            var counters = [0, 0, 0];
+            steps.forEach(function(item) {
+                var lvl = item.level;
+                counters[lvl]++;
+                for (var i = lvl + 1; i < counters.length; i++) {
+                    counters[i] = 0;
+                }
+                var parts = [];
+                for (var j = 0; j <= lvl; j++) {
+                    if (counters[j] > 0) parts.push(counters[j]);
+                }
+                item.displayNum = parts.join('.');
+            });
+        }
+
+        function renderAll() {
+            calculateHierarchy();
+            renderStats();
+            renderTree();
+            renderCards();
+        }
+
+        function renderStats() {
+            document.getElementById('statTotalSteps').textContent = steps.length;
+            var soCount = steps.filter(function(s) { return s.isSmartObject; }).length;
+            document.getElementById('statSmartObjects').textContent = soCount;
+            var maxLvl = 0;
+            steps.forEach(function(s) { if (s.level > maxLvl) maxLvl = s.level; });
+            document.getElementById('statMaxDepth').textContent = steps.length > 0 ? (maxLvl + 1) : 0;
+        }
+
+        function renderTree() {
+            if (steps.length === 0) {
+                topologyTree.innerHTML = '<div style="font-size: 12px; color: var(--text-dim); padding: 8px 0;">还没有图层</div>';
+                return;
+            }
+            topologyTree.innerHTML = '';
+            steps.forEach(function(s) {
+                var node = document.createElement('div');
+                node.className = 'tree-node level-' + s.level;
+                var icon = s.isSmartObject ? '📦' : (s.level === 0 ? '📁' : '📄');
+                var textLabel = s.desc ? s.desc : '未命名图层';
+                node.innerHTML = `
+                    <span class="tree-node-badge">#${s.displayNum}</span>
+                    <span>${icon}</span>
+                    <span class="tree-node-text">${textLabel}</span>
+                `;
+                node.onclick = function() {
+                    var targetCard = document.getElementById('card-' + s.id);
+                    if (targetCard) targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                };
+                topologyTree.appendChild(node);
+            });
+        }
+
+        function renderCards() {
+            if (steps.length === 0) {
+                emptyState.style.display = 'flex';
+                return;
+            }
+            emptyState.style.display = 'none';
+
+            cardsContainer.querySelectorAll('.step-card').forEach(function(c) { c.remove(); });
+
+            steps.forEach(function(item) {
+                var card = document.createElement('div');
+                card.id = 'card-' + item.id;
+                card.className = 'step-card level-' + item.level;
+
+                var depthLabel = item.level === 0 ? '主图层' : (item.level === 1 ? '智能对象内 (第1层)' : '智能对象内 (第2层)');
+
+                card.innerHTML = `
+                    <div class="step-left">
+                        <div class="step-tag-num">#${item.displayNum}</div>
+                        <div class="layer-depth-pill">${depthLabel}</div>
+                    </div>
+                    <div class="img-thumb-container">
+                        <img src="${item.img}" class="img-thumb" alt="预览">
+                    </div>
+                    <div class="step-body">
+                        <textarea class="desc-textarea" rows="2" placeholder="这层是做什么用的？（比如：实拍底图、产品精修、纯人抠图...）">${item.desc}</textarea>
+                        <div class="badges-toolbar">
+                            <div class="pills-group">
+                                <button class="pill-btn so ${item.isSmartObject ? 'active' : ''}" onclick="togglePill(${item.id}, 'isSmartObject')">
+                                    📦 智能对象
+                                </button>
+                                <button class="pill-btn mask ${item.hasMask ? 'active' : ''}" onclick="togglePill(${item.id}, 'hasMask')">
+                                    🎭 图层蒙版
+                                </button>
+                                <button class="pill-btn zero ${item.isZeroOpacity ? 'active' : ''}" onclick="togglePill(${item.id}, 'isZeroOpacity')">
+                                    👻 不透明度 0% (留底)
+                                </button>
+                            </div>
+                            <div class="nesting-controls">
+                                <button class="btn-ghost-mini" onclick="shiftLevel(${item.id}, -1)">⬅ 移到外层</button>
+                                <button class="btn-ghost-mini" onclick="shiftLevel(${item.id}, 1)">➡ 移到内层</button>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="card-delete-btn" onclick="removeStep(${item.id})">✕</button>
+                `;
+
+                var textarea = card.querySelector('.desc-textarea');
+                textarea.addEventListener('input', function(e) {
+                    item.desc = e.target.value;
+                    renderTree();
+                });
+
+                cardsContainer.appendChild(card);
+            });
+        }
+
+        window.togglePill = function(id, prop) {
+            var target = steps.find(function(s) { return s.id === id; });
+            if (target) {
+                target[prop] = !target[prop];
+                renderAll();
+            }
+        };
+
+        window.shiftLevel = function(id, delta) {
+            var target = steps.find(function(s) { return s.id === id; });
+            if (target) {
+                var nextLvl = target.level + delta;
+                if (nextLvl >= 0 && nextLvl <= 2) {
+                    target.level = nextLvl;
+                    renderAll();
+                }
+            }
+        };
+
+        window.removeStep = function(id) {
+            steps = steps.filter(function(s) { return s.id !== id; });
+            renderAll();
+        };
+
+        document.getElementById('btnClear').onclick = function() {
+            if (confirm("确定清空全部已录制图层吗？")) {
+                steps = [];
+                renderAll();
+                showToast("已清空所有图层");
+            }
+        };
+
+        function generatePromptText() {
+            var proj = document.getElementById('projectTitle').value.trim() || '我的合成项目';
+            var lines = [];
+            lines.push('# 📘 SODA 图层结构规划请求');
+            lines.push('项目名称: ' + proj);
+            lines.push('说明：这是我整理好的图层步骤与结构。请按照 SODA 规范帮我规划出纯英文图层名与脚本代码。必须先给出设计思路，等我确认后再编写脚本。\n');
+            lines.push('## 图层步骤与结构（自底向上）:\n');
+
+            steps.forEach(function(s) {
+                var indent = '';
+                for (var k = 0; k < s.level; k++) { indent += '    '; }
+
+                var lead = (s.level === 0) ? '[主图层 #' + s.displayNum + '] ' : '└─ [内部图层 #' + s.displayNum + '] ';
+                if (s.isSmartObject) lead += '📦 (智能对象) ';
+
+                var tags = [];
+                if (s.hasMask) tags.push('带图层蒙版');
+                if (s.isZeroOpacity) tags.push('不透明度设为 0% 留底');
+                var tagInfo = tags.length > 0 ? ' {' + tags.join('，') + '}' : '';
+
+                var intent = s.desc ? s.desc : '基础图层占位';
+                lines.push(indent + lead + intent + tagInfo);
+            });
+
+            lines.push('\n## 核心技术规范要求:');
+            lines.push('1. 严格遵循 SODA 规范：UI 界面 100% 极简纯中文，PS 内部图层/组名 100% 纯英文（大写+下划线，无 SO_ 前缀）。');
+            lines.push('2. 杜绝默认添加图层组蒙版，自底向上连续动态编号（杜绝跳号）。');
+            lines.push('3. 采用“就地构建 ➔ 逆向多级打包智能对象”技术实现嵌套，并由 doc.suspendHistory 包裹确保单步 Ctrl+Z 撤回。');
+
+            return lines.join('\n');
+        }
+
+        document.getElementById('btnExport').onclick = function() {
+            if (steps.length === 0) {
+                alert("请先添加至少一张图层截图！");
+                return;
+            }
+            codePreviewBox.textContent = generatePromptText();
+            exportModal.classList.add('active');
+        };
+
+        document.getElementById('btnCloseModal').onclick = document.getElementById('btnCancelModal').onclick = function() {
+            exportModal.classList.remove('active');
+        };
+
+        document.getElementById('btnCopyPrompt').onclick = function() {
+            var fullPrompt = codePreviewBox.textContent;
+            navigator.clipboard.writeText(fullPrompt).then(function() {
+                exportModal.classList.remove('active');
+                showToast("✨ 提示词已复制！直接发给 AI 即可");
+            });
+        };
+    </script>
+</body>
+</html>
